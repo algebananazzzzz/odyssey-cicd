@@ -1,6 +1,6 @@
 # odyssey
 
-Composable CI/CD scaffolding. One command generates GitHub Actions workflows that only ever call `make`, a flat assembled Makefile, and optional Terraform infra for your stack. Templates are embedded, so the binary is self-contained.
+Odyssey distils composable template files encompassing best practices in CI/CD, testing and infrastructure architecture for common stacks. It provides odyssey-cli, a bootstrap TUI that packages GitHub Actions workflows, infrastructure as code, scripts and greenfield project files into a complete production-ready setup that traditionally takes days to create.
 
 ## Install
 
