@@ -9,14 +9,14 @@ import (
 
 func TestRowsAndFilter(t *testing.T) {
 	rows := Rows(manifest(t))
-	if len(rows) != 6 {
-		t.Fatalf("rows = %d, want 6", len(rows))
+	if len(rows) != 8 {
+		t.Fatalf("rows = %d, want 8", len(rows))
 	}
 	aws, err := Filter(rows, []string{"provider=aws"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(aws) != 4 {
+	if len(aws) != 6 {
 		t.Fatalf("aws rows = %v", aws)
 	}
 	sub, err := Filter(rows, []string{"next"})

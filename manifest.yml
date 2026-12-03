@@ -24,6 +24,12 @@ architectures:
     modules: [lambda_function, iam_role]
     inputs:
       SCHEDULE: {optional: true}
+  aws-lambda-api:
+    provider: aws
+    modules: [lambda_function, iam_role, apigw, apigw_lambda_integration, apigw_domain_integration]
+    inputs:
+      CUSTOM_DOMAIN: {optional: true}
+      ZONE_NAME: {optional: true}
 
 stacks:
   nextjs:
@@ -35,6 +41,6 @@ stacks:
   go-service:
     architectures: [aws-ecs]
   node-lambda:
-    architectures: [aws-lambda]
+    architectures: [aws-lambda, aws-lambda-api]
   go-lambda:
-    architectures: [aws-lambda]
+    architectures: [aws-lambda, aws-lambda-api]

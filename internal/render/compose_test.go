@@ -258,3 +258,24 @@ func TestTmplSuffixStripped(t *testing.T) {
 		}
 	}
 }
+
+func TestAwsLambdaApiRender(t *testing.T) {
+	a := Answers{Provider: "aws", Architecture: "aws-lambda-api", Stack: "node-lambda", Environments: "dual", Project: "acme-web",
+		Vars: map[string]map[string]string{
+			"preprod": {"CUSTOM_DOMAIN": "", "ZONE_NAME": ""},
+			"prd":     {"CUSTOM_DOMAIN": "api.example.com", "ZONE_NAME": "example.com"},
+		}}
+	p := testBuild(t, a)
+	for _, path := range []string{"infra/api.tf", "infra/domain.tf", "infra/modules/apigw/api.tf", "infra/lambda.tf", "scripts/deploy-lambda.sh"} {
+		file(t, p, path)
+	}
+	prd := file(t, p, "infra/config/prd.tfvars").Body
+	if !strings.Contains(prd, `"api.example.com"`) || !strings.Contains(prd, `"example.com"`) {
+		t.Fatalf("prd domain inputs missing:\n%s", prd)
+	}
+	for _, path := range paths(p) {
+		if path == "infra/schedule.tf" {
+			t.Fatal("api architecture got the schedule")
+		}
+	}
+}
