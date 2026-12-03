@@ -1,6 +1,7 @@
 package render
 
 import (
+	"io/fs"
 	"regexp"
 	"strings"
 	"testing"
@@ -291,5 +292,55 @@ func TestS3CloudfrontRender(t *testing.T) {
 	}
 	if strings.Contains(file(t, p, "AGENTS.md").Body, "Cloudflare Pages") {
 		t.Fatal("AGENTS.md for an S3 site mentions Cloudflare Pages")
+	}
+}
+
+func tauriAnswers() Answers {
+	return Answers{Architecture: "github-release", Stack: "tauri", Environments: "dual", Project: "acme-app"}
+}
+
+func TestTauriRender(t *testing.T) {
+	p := testBuild(t, tauriAnswers())
+	for _, path := range paths(p) {
+		if strings.HasPrefix(path, "infra/") {
+			t.Fatalf("providerless tauri render has %s", path)
+		}
+	}
+	prd := job(t, file(t, p, ".github/workflows/4-deploy-prd.yml").Body, "deploy")
+	for _, want := range []string{
+		`fromJSON('["ubuntu-latest", "macos-latest"]')`, `contents: "write"`,
+		"TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}",
+		"TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}",
+		"GH_TOKEN: ${{ github.token }}", "make deploy ENV=prd",
+	} {
+		if !strings.Contains(prd, want) {
+			t.Fatalf("prd deploy job missing %q:\n%s", want, prd)
+		}
+	}
+	initSh := file(t, p, "scripts/init.sh").Body
+	if !strings.Contains(initSh, "tauri signer generate") || !strings.Contains(initSh, "npm install") {
+		t.Fatalf("init.sh lacks key generation or npm install:\n%s", initSh)
+	}
+	conf := file(t, p, "src-tauri/tauri.conf.json").Body
+	if !strings.Contains(conf, `"createUpdaterArtifacts": true`) || !strings.Contains(conf, "acme-app") {
+		t.Fatalf("tauri.conf.json:\n%s", conf)
+	}
+}
+
+func TestIconsByteExact(t *testing.T) {
+	p := testBuild(t, tauriAnswers())
+	src := "fragments/stacks/tauri/files/src-tauri/icons"
+	entries, err := fs.ReadDir(templates, src)
+	if err != nil || len(entries) == 0 {
+		t.Fatalf("no icons under %s: %v", src, err)
+	}
+	for _, e := range entries {
+		want, err := fs.ReadFile(templates, src+"/"+e.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := file(t, p, "src-tauri/icons/"+e.Name()).Body; got != string(want) {
+			t.Fatalf("%s changed in rendering (%d bytes -> %d)", e.Name(), len(want), len(got))
+		}
 	}
 }

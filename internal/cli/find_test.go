@@ -9,8 +9,8 @@ import (
 
 func TestRowsAndFilter(t *testing.T) {
 	rows := Rows(manifest(t))
-	if len(rows) != 9 {
-		t.Fatalf("rows = %d, want 9", len(rows))
+	if len(rows) != 10 {
+		t.Fatalf("rows = %d, want 10", len(rows))
 	}
 	aws, err := Filter(rows, []string{"provider=aws"})
 	if err != nil {
@@ -70,7 +70,7 @@ func TestRowsProviderNone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(rows) != 1 || rows[0].Architecture != "git-only" {
+	if len(rows) != 2 || rows[0].Architecture != "git-only" || rows[1].Architecture != "github-release" {
 		t.Fatalf("provider=none rows = %v", rows)
 	}
 }

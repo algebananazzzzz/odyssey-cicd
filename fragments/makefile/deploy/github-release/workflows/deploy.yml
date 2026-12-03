@@ -1,0 +1,6 @@
+      - name: 🚀 Deploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: make deploy ENV={{ENV}}

@@ -19,6 +19,12 @@ architectures:
       CUSTOM_DOMAIN: {optional: true}
   aws-ecs:
     provider: aws
+  github-release:
+    runners: [ubuntu-latest, macos-latest]
+    release: true
+    github:
+      variables: [TAURI_UPDATER_PUBKEY]
+      secrets: [TAURI_SIGNING_PRIVATE_KEY]
   aws-s3-cloudfront:
     provider: aws
     modules: [cloudfront_s3_origin]
@@ -50,3 +56,5 @@ stacks:
     architectures: [aws-lambda, aws-lambda-api]
   go-lambda:
     architectures: [aws-lambda, aws-lambda-api]
+  tauri:
+    architectures: [github-release]
