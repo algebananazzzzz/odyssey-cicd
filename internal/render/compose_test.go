@@ -227,3 +227,34 @@ func TestAwsLambdaRender(t *testing.T) {
 		}
 	}
 }
+
+func TestGoLambdaRender(t *testing.T) {
+	p := testBuild(t, Answers{Provider: "aws", Architecture: "aws-lambda", Stack: "go-lambda", Environments: "single", Project: "acme-web"})
+	file(t, p, "main.go")
+	file(t, p, "Dockerfile")
+	if mod := file(t, p, "go.mod").Body; !strings.HasPrefix(mod, "module acme-web\n") {
+		t.Fatalf("go.mod:\n%s", mod)
+	}
+	if !strings.Contains(file(t, p, "scripts/init.sh").Body, "go mod tidy") {
+		t.Fatal("init.sh has no go mod tidy step")
+	}
+}
+
+func TestTmplSuffixStripped(t *testing.T) {
+	fsys := overlay(t, map[string]string{
+		"fragments/stacks/go-service/files/main.go.tmpl": "package main // {{PROJECT}}\n",
+	})
+	m, err := validate.Manifest(fsys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := buildFrom(t, fsys, m, awsAnswers())
+	if f := file(t, p, "main.go"); f.Body != "package main // acme-web\n" {
+		t.Fatalf("main.go body = %q", f.Body)
+	}
+	for _, path := range paths(p) {
+		if strings.HasSuffix(path, ".tmpl") {
+			t.Fatalf("suffix kept: %s", path)
+		}
+	}
+}

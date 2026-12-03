@@ -36,3 +36,5 @@ stacks:
     architectures: [aws-ecs]
   node-lambda:
     architectures: [aws-lambda]
+  go-lambda:
+    architectures: [aws-lambda]

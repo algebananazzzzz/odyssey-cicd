@@ -1,0 +1,22 @@
+package main
+
+import (
+	"context"
+
+	"github.com/aws/aws-lambda-go/events"
+	"github.com/aws/aws-lambda-go/lambda"
+)
+
+// handler returns the API Gateway HTTP API response shape: an HTTP API sends
+// it to the caller, and a scheduled invoke ignores it.
+func handler(ctx context.Context, req events.APIGatewayV2HTTPRequest) (events.APIGatewayV2HTTPResponse, error) {
+	return events.APIGatewayV2HTTPResponse{
+		StatusCode: 200,
+		Headers:    map[string]string{"content-type": "text/plain"},
+		Body:       "Hello from {{PROJECT}}",
+	}, nil
+}
+
+func main() {
+	lambda.Start(handler)
+}

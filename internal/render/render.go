@@ -211,6 +211,9 @@ func (r *renderer) copyDir(src, dst, unit string) error {
 			return err
 		}
 		rel, _ := filepath.Rel(src, path)
+		// A .tmpl suffix keeps a fragment invisible to Go tooling and embed
+		// (go.mod, *.go); the generated project gets the real name.
+		rel = strings.TrimSuffix(rel, ".tmpl")
 		r.emit(filepath.ToSlash(filepath.Join(dst, rel)), text, unit, "", false)
 		return nil
 	})
