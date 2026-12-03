@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/algebananazzzzz/odyssey/internal/types"
 	"github.com/algebananazzzzz/odyssey/internal/validate"
 )
 
@@ -143,5 +144,33 @@ func TestModulesCopied(t *testing.T) {
 		if strings.HasPrefix(path, "infra/modules/unused/") {
 			t.Fatalf("unlisted module copied: %s", path)
 		}
+	}
+}
+
+func TestProviderlessRender(t *testing.T) {
+	fsys := overlay(t, map[string]string{
+		"fragments/makefile/deploy/git-only/main.mk": "deploy: ## Deploy\n\techo ok\n",
+	})
+	m, err := validate.Manifest(fsys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.Architectures["git-only"] = types.Spec{}
+	a := answers()
+	a.Provider, a.Architecture, a.Vars = "", "git-only", nil
+	p := buildFrom(t, fsys, m, a)
+	for _, path := range paths(p) {
+		if strings.HasPrefix(path, "infra/") {
+			t.Fatalf("providerless render has %s", path)
+		}
+	}
+	if strings.Contains(file(t, p, "Makefile").Body, "infra-init") {
+		t.Fatal("providerless Makefile has the terraform part")
+	}
+	if strings.Contains(file(t, p, ".github/workflows/2-ci-merge.yml").Body, "infra-check") {
+		t.Fatal("providerless CI has the infra job")
+	}
+	if strings.Contains(file(t, p, "AGENTS.md").Body, "# Infrastructure") {
+		t.Fatal("providerless AGENTS.md has infra context")
 	}
 }

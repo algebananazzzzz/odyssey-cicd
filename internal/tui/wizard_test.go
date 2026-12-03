@@ -322,3 +322,20 @@ func TestFlagSeededSkipsPages(t *testing.T) {
 		t.Fatal("esc on the first live page should abort, flag-completed pages are not revisited")
 	}
 }
+
+func TestProviderNoneOffersProviderlessArchitectures(t *testing.T) {
+	m := testManifest()
+	m.Architectures["git-only"] = types.Spec{}
+	m.Stacks["tauri"] = types.Spec{Architectures: []types.Architecture{"git-only"}}
+	w := New(os.DirFS("../.."), m, []string{"dual", "single"}, render.Answers{}, false)
+	var model tea.Model = w
+	model = drive(t, model, down, down, enter)
+	view := model.View()
+	if !strings.Contains(view, "git-only") || strings.Contains(view, "aws-ecs") {
+		t.Fatalf("provider none did not list providerless architectures only:\n%s", view)
+	}
+	model = drive(t, model, enter, enter, enter)
+	if got := model.(*Model).Answers; got.Provider != "" || got.Architecture != "git-only" {
+		t.Fatalf("answers after choosing none = %+v", got)
+	}
+}

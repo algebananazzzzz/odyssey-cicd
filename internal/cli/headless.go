@@ -102,7 +102,7 @@ type Choice struct {
 
 func Missing(m *types.Manifest, shapes []string, a render.Answers) []Choice {
 	var out []Choice
-	if a.Provider == "" {
+	if a.Provider == "" && a.Architecture == "" {
 		out = append(out, Choice{"--provider", asStrings(utils.Sorted(m.Providers))})
 	}
 	if a.Architecture == "" {
@@ -161,6 +161,14 @@ func asStrings[K ~string](keys []K) []string {
 	return out
 }
 
+// ProviderLabel names the empty provider, which means the project has no cloud.
+func ProviderLabel(p string) string {
+	if p == "" {
+		return "none"
+	}
+	return p
+}
+
 func Report(a render.Answers, derived map[string]bool, missing []Choice, asks []render.Ask) string {
 	var b strings.Builder
 	row := func(label, value, axis string) {
@@ -175,7 +183,9 @@ func Report(a render.Answers, derived map[string]bool, missing []Choice, asks []
 	}
 	row("stack", a.Stack, "stack")
 	row("architecture", a.Architecture, "architecture")
-	row("provider", a.Provider, "provider")
+	if a.Architecture != "" {
+		row("provider", ProviderLabel(a.Provider), "provider")
+	}
 	row("environments", a.Environments, "environments")
 	row("project", a.Project, "project")
 	if a.Project != "" && a.Dir == "" {

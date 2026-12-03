@@ -44,14 +44,14 @@ func Filter(rows []Row, terms []string) ([]Row, error) {
 				case "architecture":
 					match = r.Architecture == value
 				case "provider":
-					match = r.Provider == value
+					match = ProviderLabel(r.Provider) == value
 				default:
 					return nil, fmt.Errorf("unknown axis %q (stack, architecture, provider)", axis)
 				}
 			} else {
 				match = strings.Contains(r.Stack, term) ||
 					strings.Contains(r.Architecture, term) ||
-					strings.Contains(r.Provider, term)
+					strings.Contains(ProviderLabel(r.Provider), term)
 			}
 			if match {
 				keep = append(keep, r)
@@ -66,7 +66,7 @@ func Table(rows []Row) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%-16s %-19s %s\n", "STACK", "ARCHITECTURE", "PROVIDER")
 	for _, r := range rows {
-		fmt.Fprintf(&b, "%-16s %-19s %s\n", r.Stack, r.Architecture, r.Provider)
+		fmt.Fprintf(&b, "%-16s %-19s %s\n", r.Stack, r.Architecture, ProviderLabel(r.Provider))
 	}
 	return b.String()
 }
@@ -95,7 +95,7 @@ func Card(tfs fs.FS, m *types.Manifest, shapes []string, r Row) (string, error) 
 	var b strings.Builder
 	fmt.Fprintf(&b, "%-14s %s\n", "stack", r.Stack)
 	fmt.Fprintf(&b, "%-14s %s\n", "architecture", r.Architecture)
-	fmt.Fprintf(&b, "%-14s %s\n", "provider", r.Provider)
+	fmt.Fprintf(&b, "%-14s %s\n", "provider", ProviderLabel(r.Provider))
 	fmt.Fprintf(&b, "%-14s %s\n", "environments", strings.Join(shapes, " | "))
 	fmt.Fprintf(&b, "%-14s %s\n", "inputs", strings.Join(inputs, " "))
 	fmt.Fprintf(&b, "%-14s %s\n", "github vars", strings.Join(scan.Github.Variables, " "))

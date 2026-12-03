@@ -20,16 +20,20 @@ func options[K ~string](keys []K) []huh.Option[string] {
 	return out
 }
 
+// providerNone stands in for the empty provider inside the select: an option
+// valued "" would match the unanswered field and be preselected.
+const providerNone = "none"
+
 func architectureForm(m *types.Manifest, shapes []string, a *render.Answers) *huh.Form {
 	return huh.NewForm(huh.NewGroup(
 		huh.NewSelect[string]().Key("provider").Title("Provider").
-			Options(options(utils.Sorted(m.Providers))...).Value(&a.Provider),
+			Options(append(options(utils.Sorted(m.Providers)), huh.NewOption("none (git only)", providerNone))...).Value(&a.Provider),
 		huh.NewSelect[string]().Key("architecture").Title("Architecture").
 			Height(1+maxArchsPerProvider(m)).
 			OptionsFunc(func() []huh.Option[string] {
 				var archs []types.Architecture
 				for _, arch := range utils.Sorted(m.Architectures) {
-					if m.Architectures[arch].Provider == types.Provider(a.Provider) {
+					if cli.ProviderLabel(string(m.Architectures[arch].Provider)) == a.Provider {
 						archs = append(archs, arch)
 					}
 				}

@@ -70,7 +70,7 @@ func New(templates fs.FS, m *types.Manifest, shapes []string, a render.Answers, 
 	w.styles = NewStyles(w.lg)
 	w.width = maxWidth
 	if err := cliInfer(m, &w.Answers); err == nil &&
-		a.Provider != "" && a.Architecture != "" && a.Stack != "" && a.Environments != "" {
+		w.Answers.Architecture != "" && w.Answers.Stack != "" && a.Environments != "" {
 		w.flagPages[pageArchitecture] = true
 	}
 	if a.Project != "" && cli.ValidProject(a.Project) == nil {
@@ -169,6 +169,9 @@ func (w *Model) route(msg tea.Msg) (tea.Model, tea.Cmd) {
 func (w *Model) advance() (tea.Model, tea.Cmd) {
 	switch w.page {
 	case pageArchitecture:
+		if w.Answers.Provider == providerNone {
+			w.Answers.Provider = ""
+		}
 		w.page = pageProject
 		w.form = w.sized(projectForm(&w.Answers))
 		return w, w.form.Init()

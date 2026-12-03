@@ -120,3 +120,44 @@ func TestMissingFiltersStacksByProvider(t *testing.T) {
 	}
 	t.Fatal("no --stack choice in missing")
 }
+
+// withGitOnly adds a providerless architecture that nextjs can also target.
+func withGitOnly(t *testing.T) *types.Manifest {
+	t.Helper()
+	m := manifest(t)
+	m.Architectures["git-only"] = types.Spec{}
+	spec := m.Stacks["nextjs"]
+	spec.Architectures = append(spec.Architectures, "git-only")
+	m.Stacks["nextjs"] = spec
+	return m
+}
+
+func TestInferProviderless(t *testing.T) {
+	a := render.Answers{Architecture: "git-only"}
+	if err := Infer(withGitOnly(t), &a); err != nil {
+		t.Fatal(err)
+	}
+	if a.Provider != "" {
+		t.Fatalf("provider = %q, want none", a.Provider)
+	}
+}
+
+func TestMissingProviderless(t *testing.T) {
+	m := withGitOnly(t)
+	a := render.Answers{Architecture: "git-only"}
+	if err := Infer(m, &a); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range Missing(m, []string{"dual"}, a) {
+		if c.Flag == "--provider" {
+			t.Fatalf("provider still asked for a providerless architecture: %v", c)
+		}
+	}
+}
+
+func TestReportProviderNone(t *testing.T) {
+	out := Report(render.Answers{Architecture: "git-only", Stack: "nextjs"}, nil, nil, nil)
+	if !strings.Contains(out, "provider      none") {
+		t.Fatalf("report:\n%s", out)
+	}
+}

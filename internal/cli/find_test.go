@@ -2,6 +2,7 @@ package cli
 
 import (
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -57,5 +58,19 @@ func TestCard(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Fatalf("card missing %q:\n%s", want, out)
 		}
+	}
+}
+
+func TestRowsProviderNone(t *testing.T) {
+	m := withGitOnly(t)
+	if out := Table(Rows(m)); !regexp.MustCompile(`nextjs\s+git-only\s+none`).MatchString(out) {
+		t.Fatalf("providerless row not labelled none:\n%s", out)
+	}
+	rows, err := Filter(Rows(m), []string{"provider=none"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 1 || rows[0].Architecture != "git-only" {
+		t.Fatalf("provider=none rows = %v", rows)
 	}
 }

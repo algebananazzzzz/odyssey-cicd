@@ -61,7 +61,7 @@ func references(root string, m *types.Manifest) error {
 		}
 	}
 	for architecture, spec := range m.Architectures {
-		if _, ok := m.Providers[spec.Provider]; !ok {
+		if _, ok := m.Providers[spec.Provider]; !ok && spec.Provider != "" {
 			return fmt.Errorf("architecture %q: provider %q not declared", architecture, spec.Provider)
 		}
 		if err := utils.DirExists(root, "makefile/deploy/"+string(architecture)); err != nil {
