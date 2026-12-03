@@ -112,8 +112,8 @@ func TestMissingFiltersStacksByProvider(t *testing.T) {
 		if c.Flag != "--stack" {
 			continue
 		}
-		want := []string{"go-service", "node-puppeteer"}
-		if len(c.Options) != len(want) || c.Options[0] != want[0] || c.Options[1] != want[1] {
+		want := []string{"go-service", "node-lambda", "node-puppeteer"}
+		if strings.Join(c.Options, " ") != strings.Join(want, " ") {
 			t.Fatalf("--stack options = %v, want %v", c.Options, want)
 		}
 		return

@@ -1,6 +1,7 @@
 package render
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 
@@ -195,5 +196,34 @@ func TestInitScriptAssembled(t *testing.T) {
 	}
 	if mk := file(t, p, "Makefile").Body; !strings.Contains(mk, "init:") || !strings.Contains(mk, "scripts/init.sh") {
 		t.Fatalf("Makefile has no init target:\n%s", mk)
+	}
+}
+
+func TestAwsLambdaRender(t *testing.T) {
+	a := Answers{Provider: "aws", Architecture: "aws-lambda", Stack: "node-lambda", Environments: "dual", Project: "acme-web",
+		Vars: map[string]map[string]string{"preprod": {"SCHEDULE": ""}, "prd": {"SCHEDULE": "rate(1 hour)"}}}
+	p := testBuild(t, a)
+	for _, path := range []string{
+		"infra/modules/lambda_function/lambda.tf", "infra/modules/iam_role/role.tf",
+		"infra/lambda.tf", "infra/schedule.tf", "Dockerfile", "src/index.ts",
+	} {
+		file(t, p, path)
+	}
+	if f := file(t, p, "scripts/deploy-lambda.sh"); f.Mode != 0o755 {
+		t.Fatalf("deploy-lambda.sh mode = %o", f.Mode)
+	}
+	if !strings.Contains(file(t, p, "scripts/init.sh").Body, "npm install") {
+		t.Fatal("init.sh has no npm install step")
+	}
+	if prd := file(t, p, "infra/config/prd.tfvars").Body; !regexp.MustCompile(`schedule_expression\s*=\s*"rate\(1 hour\)"`).MatchString(prd) {
+		t.Fatalf("prd schedule not set:\n%s", prd)
+	}
+	if pre := file(t, p, "infra/config/preprod.tfvars").Body; !regexp.MustCompile(`schedule_expression\s*=\s*""`).MatchString(pre) {
+		t.Fatalf("preprod schedule not empty:\n%s", pre)
+	}
+	for _, path := range paths(p) {
+		if strings.HasPrefix(path, "infra/modules/apigw") {
+			t.Fatalf("lambda without api got %s", path)
+		}
 	}
 }

@@ -19,6 +19,11 @@ architectures:
       CUSTOM_DOMAIN: {optional: true}
   aws-ecs:
     provider: aws
+  aws-lambda:
+    provider: aws
+    modules: [lambda_function, iam_role]
+    inputs:
+      SCHEDULE: {optional: true}
 
 stacks:
   nextjs:
@@ -29,3 +34,5 @@ stacks:
     architectures: [aws-ecs]
   go-service:
     architectures: [aws-ecs]
+  node-lambda:
+    architectures: [aws-lambda]
