@@ -9,44 +9,23 @@ import (
 	"github.com/algebananazzzzz/odyssey/internal/render"
 )
 
-func Checklist(p *render.Plan) string {
-	if len(p.Github.Variables) == 0 && len(p.Github.Secrets) == 0 {
-		return ""
-	}
+// Next tells the person how to finish setup: make init does the one-time
+// local steps and configures what GitHub needs before the first deploy.
+func Next(p *render.Plan) string {
 	var b strings.Builder
-	b.WriteString("configure github before the first deploy (environment scope where prd differs):\n")
-	for _, name := range p.Github.Variables {
-		fmt.Fprintf(&b, "  gh variable set %s --body <value>\n", name)
-	}
-	for _, name := range p.Github.Secrets {
-		fmt.Fprintf(&b, "  gh secret set %s\n", name)
+	fmt.Fprintf(&b, "next: cd %s && make init\n", p.Dir)
+	if names := append(append([]string{}, p.Github.Variables...), p.Github.Secrets...); len(names) > 0 {
+		fmt.Fprintf(&b, "      configures github: %s\n", strings.Join(names, " "))
 	}
 	return b.String()
 }
 
-func PrintBootstrap(p *render.Plan) string {
-	if p.Bootstrap == nil {
-		return ""
-	}
-	var b strings.Builder
-	fmt.Fprintf(&b, "bootstrap (%s):\n", p.Bootstrap.Intent)
-	for _, cmd := range p.Bootstrap.Commands {
-		fmt.Fprintf(&b, "  $ %s\n", cmd)
-	}
-	return b.String()
-}
-
-func RunBootstrap(p *render.Plan, dir string) error {
-	if p.Bootstrap == nil {
-		return nil
-	}
-	for _, line := range p.Bootstrap.Commands {
-		cmd := exec.Command("sh", "-c", line)
-		cmd.Dir = dir
-		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
-		if err := cmd.Run(); err != nil {
-			return fmt.Errorf("bootstrap %q: %w", line, err)
-		}
+func RunInit(dir string) error {
+	cmd := exec.Command("make", "init")
+	cmd.Dir = dir
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("make init: %w", err)
 	}
 	return nil
 }

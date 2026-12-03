@@ -23,13 +23,16 @@ var placeholder = regexp.MustCompile(`\{\{([A-Z][A-Z0-9_]*)\}\}`)
 var githubRef = regexp.MustCompile(`\$\{\{\s*(vars|secrets)\.([A-Za-z_][A-Za-z0-9_]*)\s*\}\}`)
 
 var engineVars = map[string]bool{
-	"PROJECT":         true,
-	"ENV":             true,
-	"ENV_LIST":        true,
-	"PREPROD_ENV":     true,
-	"PRD_ENV":         true,
-	"RUNNERS":         true,
-	"DEPLOY_CONTENTS": true,
+	"PROJECT":          true,
+	"ENV":              true,
+	"ENV_LIST":         true,
+	"PREPROD_ENV":      true,
+	"PRD_ENV":          true,
+	"RUNNERS":          true,
+	"DEPLOY_CONTENTS":  true,
+	"GITHUB_VARIABLES": true,
+	"GITHUB_SECRETS":   true,
+	"ENVS":             true,
 }
 
 func Manifest(fsys fs.FS) (*types.Manifest, error) {

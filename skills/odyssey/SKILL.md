@@ -40,7 +40,7 @@ odyssey-cli new --stack nextjs --environments dual --project my-web --yes
 | `--var NAME=VALUE` | answer an input for all environments; repeatable |
 | `--var env:NAME=VALUE` | override one environment, e.g. `--var prd:CUSTOM_DOMAIN=example.com` |
 | `--yes` | apply; without it the plan is printed and nothing is written |
-| `--bootstrap` | run the stack's bootstrap commands inside the new directory after apply |
+| `--init` | run `make init` in the new directory after apply: one-time local setup, then GitHub variables and secrets. Needs `gh` logged in and the GitHub repo to exist. Without a terminal it never prompts: supply values as env vars |
 
 With answers missing, `new` prints what it has (derived values tagged), the missing flags with their valid options, and the `--var` inputs split into required and optional, then exits 2. Rerun with the flags added. Optional inputs default to empty when omitted. Contradictions fail fast, e.g. `stack "nextjs" has no architecture on provider "aws"`.
 
@@ -66,8 +66,8 @@ The bump comes from the squash-merge PR title, Conventional Commits style: `feat
 
 ## After generating
 
-1. Read the generated `AGENTS.md`: it carries the stack bootstrap commands (when not run via `--bootstrap`) and how to keep code fitting the Makefile contract.
-2. Configure GitHub before the first deploy. The apply output prints the exact commands per provider, e.g. `gh variable set STATE_BUCKET --body <value>` and `gh secret set AWS_ROLE_ARN`; use environment scope where prd differs.
+1. Read the generated `AGENTS.md`: it carries any stack bootstrap commands and how to keep code fitting the Makefile contract.
+2. Configure GitHub before the first deploy with `make init` once the repo exists on GitHub. It skips what is already set and sets secrets per environment. Without a terminal, pass values as env vars: `STATE_BUCKET=… AWS_REGION=… PREPROD_AWS_ROLE_ARN=… PRD_AWS_ROLE_ARN=… make init`; it exits 1 listing anything still missing. Re-run it any time to check configuration.
 3. Keep the contract: extend the fixed targets, never add targets purely for CI, keep recipes to 1-3 lines with longer logic in `scripts/`.
 
 `odyssey-cli validate --templates <path>` checks a templates checkout (manifest plus fragments), not a generated project; verify a generated project with `make help` and `make ci`.

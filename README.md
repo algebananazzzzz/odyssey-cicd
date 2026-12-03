@@ -27,6 +27,7 @@ odyssey-cli find                  # browse stacks, architectures, providers
 odyssey-cli find nextjs           # one match prints a detail card
 odyssey-cli new                   # interactive wizard in a terminal
 odyssey-cli new --stack nextjs --environments dual --project my-web --yes
+cd my-web && make init            # one-time setup + GitHub variables and secrets
 ```
 
 Without a TTY, `new` is headless and driven entirely by flags. Run it with no flags to get a report of what is missing.

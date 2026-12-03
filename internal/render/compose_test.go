@@ -174,3 +174,26 @@ func TestProviderlessRender(t *testing.T) {
 		t.Fatal("providerless AGENTS.md has infra context")
 	}
 }
+
+func TestInitScriptAssembled(t *testing.T) {
+	fsys := overlay(t, map[string]string{
+		"fragments/makefile/stack/go-service/init.sh": "echo STACK_PART\n",
+		"fragments/makefile/deploy/aws-ecs/init.sh":   "echo ARCH_PART\n",
+	})
+	m, err := validate.Manifest(fsys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := buildFrom(t, fsys, m, awsAnswers())
+	f := file(t, p, "scripts/init.sh")
+	if f.Mode != 0o755 || f.Unit != "makefile" {
+		t.Fatalf("init.sh mode=%o unit=%q", f.Mode, f.Unit)
+	}
+	stack, arch, gh := strings.Index(f.Body, "STACK_PART"), strings.Index(f.Body, "ARCH_PART"), strings.Index(f.Body, "gh auth status")
+	if stack == -1 || arch == -1 || gh == -1 || !(stack < arch && arch < gh) {
+		t.Fatalf("parts out of order: stack=%d arch=%d gh=%d\n%s", stack, arch, gh, f.Body)
+	}
+	if mk := file(t, p, "Makefile").Body; !strings.Contains(mk, "init:") || !strings.Contains(mk, "scripts/init.sh") {
+		t.Fatalf("Makefile has no init target:\n%s", mk)
+	}
+}

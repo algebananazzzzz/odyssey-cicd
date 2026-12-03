@@ -13,6 +13,8 @@ import (
 
 	"github.com/mattn/go-isatty"
 
+	"github.com/charmbracelet/huh"
+
 	"github.com/algebananazzzzz/odyssey/internal/cli"
 	"github.com/algebananazzzzz/odyssey/internal/render"
 	"github.com/algebananazzzzz/odyssey/internal/tui"
@@ -112,22 +114,22 @@ func runNew(args []string) {
 	var vars varFlags
 	fs.Var(&vars, "var", "NAME=VALUE or env:NAME=VALUE, repeatable")
 	yes := fs.Bool("yes", false, "apply without confirmation")
-	bootstrap := fs.Bool("bootstrap", false, "run the stack bootstrap after apply")
+	runInit := fs.Bool("init", false, "run make init in the new directory after apply")
 	fs.Parse(args)
 
 	m, shapes, tfs := load(*templates)
 	if interactive() {
-		runTUI(tfs, m, shapes, a, vars, *yes, *bootstrap)
+		runTUI(tfs, m, shapes, a, vars, *yes, *runInit)
 		return
 	}
-	runHeadless(tfs, m, shapes, a, vars, *yes, *bootstrap)
+	runHeadless(tfs, m, shapes, a, vars, *yes, *runInit)
 }
 
 func interactive() bool {
 	return isatty.IsTerminal(os.Stdin.Fd()) && isatty.IsTerminal(os.Stdout.Fd())
 }
 
-func runHeadless(tfs fs.FS, m *types.Manifest, shapes []string, a render.Answers, vars varFlags, yes, bootstrap bool) {
+func runHeadless(tfs fs.FS, m *types.Manifest, shapes []string, a render.Answers, vars varFlags, yes, runInit bool) {
 	derived := map[string]bool{}
 	before := a
 	if err := cli.Infer(m, &a); err != nil {
@@ -189,7 +191,7 @@ func runHeadless(tfs fs.FS, m *types.Manifest, shapes []string, a render.Answers
 		fmt.Print(cli.Report(a, derived, nil, pending))
 		os.Exit(2)
 	}
-	finish(tfs, m, a, yes, bootstrap)
+	finish(tfs, m, a, yes, runInit)
 }
 
 func unionAsks(tfs fs.FS, m *types.Manifest, a render.Answers, shapes []string) []render.Ask {
@@ -219,7 +221,7 @@ func unionAsks(tfs fs.FS, m *types.Manifest, a render.Answers, shapes []string) 
 	return asks
 }
 
-func finish(tfs fs.FS, m *types.Manifest, a render.Answers, yes, bootstrap bool) {
+func finish(tfs fs.FS, m *types.Manifest, a render.Answers, yes, runInit bool) {
 	if a.Dir == "" {
 		a.Dir = "./" + a.Project
 	}
@@ -247,17 +249,16 @@ func finish(tfs fs.FS, m *types.Manifest, a render.Answers, yes, bootstrap bool)
 		os.Exit(1)
 	}
 	fmt.Println()
-	fmt.Print(cli.Checklist(p))
-	if bootstrap {
-		if err := cli.RunBootstrap(p, a.Dir); err != nil {
+	if runInit {
+		if err := cli.RunInit(a.Dir); err != nil {
 			fatal(err)
 		}
-	} else {
-		fmt.Print(cli.PrintBootstrap(p))
+		return
 	}
+	fmt.Print(cli.Next(p))
 }
 
-func runTUI(tfs fs.FS, m *types.Manifest, shapes []string, a render.Answers, vars varFlags, yes, bootstrap bool) {
+func runTUI(tfs fs.FS, m *types.Manifest, shapes []string, a render.Answers, vars varFlags, yes, runInit bool) {
 	if err := cli.Infer(m, &a); err != nil {
 		fatal(err)
 	}
@@ -277,14 +278,20 @@ func runTUI(tfs fs.FS, m *types.Manifest, shapes []string, a render.Answers, var
 		fatal(err)
 	}
 	fmt.Println()
-	fmt.Print(cli.Checklist(p))
-	if bootstrap {
-		if err := cli.RunBootstrap(p, p.Dir); err != nil {
+	if !runInit {
+		if err := huh.NewConfirm().Title("Run make init now?").
+			Description("one-time setup, then GitHub variables and secrets").
+			Value(&runInit).Run(); err != nil {
 			fatal(err)
 		}
-	} else {
-		fmt.Print(cli.PrintBootstrap(p))
 	}
+	if runInit {
+		if err := cli.RunInit(p.Dir); err != nil {
+			fatal(err)
+		}
+		return
+	}
+	fmt.Print(cli.Next(p))
 }
 
 func runFind(args []string) {

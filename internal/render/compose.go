@@ -12,6 +12,9 @@ func (r *renderer) compose(m *types.Manifest) error {
 	if err := r.makefile(); err != nil {
 		return err
 	}
+	if err := r.initScript(); err != nil {
+		return err
+	}
 	if err := r.stack(); err != nil {
 		return err
 	}
@@ -37,6 +40,26 @@ func (r *renderer) makefile() error {
 			return err
 		}
 		r.appendTo("Makefile", text, "makefile", "", false)
+	}
+	return nil
+}
+
+func (r *renderer) initScript() error {
+	parts := []string{
+		"makefile/init/base.sh",
+		"makefile/stack/" + r.a.Stack + "/init.sh",
+		"makefile/deploy/" + r.a.Architecture + "/init.sh",
+		"makefile/init/github.sh",
+	}
+	for _, p := range parts {
+		if _, err := fs.Stat(r.frag, p); err != nil {
+			continue
+		}
+		text, err := r.read(p)
+		if err != nil {
+			return err
+		}
+		r.appendTo("scripts/init.sh", text, "makefile", "", false)
 	}
 	return nil
 }

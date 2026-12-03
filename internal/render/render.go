@@ -32,12 +32,11 @@ type File struct {
 }
 
 type Plan struct {
-	Dir       string
-	Envs      []string
-	Answers   Answers
-	Files     []File
-	Github    types.Github
-	Bootstrap *types.Bootstrap
+	Dir     string
+	Envs    []string
+	Answers Answers
+	Files   []File
+	Github  types.Github
 }
 
 func Shapes(tfs fs.FS) ([]string, error) {
@@ -90,11 +89,12 @@ func deployEnv(name string) string {
 }
 
 type renderer struct {
-	frag  fs.FS
-	envs  []string
-	a     Answers
-	arch  types.Spec
-	files []File
+	frag   fs.FS
+	envs   []string
+	a      Answers
+	arch   types.Spec
+	github types.Github
+	files  []File
 }
 
 func Build(tfs fs.FS, m *types.Manifest, a Answers) (*Plan, error) {
@@ -106,7 +106,7 @@ func Build(tfs fs.FS, m *types.Manifest, a Answers) (*Plan, error) {
 	if err != nil {
 		return nil, err
 	}
-	r := &renderer{frag: frag, envs: envs, a: a, arch: m.Architectures[types.Architecture(a.Architecture)]}
+	r := &renderer{frag: frag, envs: envs, a: a, arch: m.Architectures[types.Architecture(a.Architecture)], github: metadata(m, a)}
 	if err := r.copyDir("workflows/scripts", ".github/scripts", "workflows"); err != nil {
 		return nil, err
 	}
@@ -116,12 +116,10 @@ func Build(tfs fs.FS, m *types.Manifest, a Answers) (*Plan, error) {
 	if err := r.compose(m); err != nil {
 		return nil, err
 	}
-	p := &Plan{Dir: a.Dir, Envs: envs, Answers: a, Files: r.files}
-	p.Github, p.Bootstrap = metadata(m, a)
-	return p, nil
+	return &Plan{Dir: a.Dir, Envs: envs, Answers: a, Files: r.files, Github: r.github}, nil
 }
 
-func metadata(m *types.Manifest, a Answers) (types.Github, *types.Bootstrap) {
+func metadata(m *types.Manifest, a Answers) types.Github {
 	var g types.Github
 	for _, spec := range []types.Spec{
 		m.Providers[types.Provider(a.Provider)],
@@ -133,7 +131,7 @@ func metadata(m *types.Manifest, a Answers) (types.Github, *types.Bootstrap) {
 	}
 	sort.Strings(g.Variables)
 	sort.Strings(g.Secrets)
-	return g, m.Stacks[types.Stack(a.Stack)].Bootstrap
+	return g
 }
 
 func (r *renderer) subst(text, env string) string {
@@ -157,6 +155,9 @@ func (r *renderer) subst(text, env string) string {
 	engine := map[string]string{
 		"PROJECT": r.a.Project, "PREPROD_ENV": "preprod", "PRD_ENV": "prd",
 		"RUNNERS": quotedList(runners), "DEPLOY_CONTENTS": contents,
+		"GITHUB_VARIABLES": strings.Join(r.github.Variables, " "),
+		"GITHUB_SECRETS":   strings.Join(r.github.Secrets, " "),
+		"ENVS":             strings.Join(r.envs, " "),
 	}
 	return tokenRe.ReplaceAllStringFunc(text, func(tok string) string {
 		sub := tokenRe.FindStringSubmatch(tok)
