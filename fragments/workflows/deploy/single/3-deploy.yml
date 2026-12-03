@@ -6,7 +6,7 @@ on:
       - main
   workflow_dispatch:
 
-run-name: Deploy ${{ needs.tag.outputs.tag || github.ref_name }} to prd
+run-name: Deploy ${{ github.ref_name }} to prd
 
 concurrency:
   group: deploy-prd
