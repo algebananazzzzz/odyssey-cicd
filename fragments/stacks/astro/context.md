@@ -1,4 +1,4 @@
-# Stack: Astro on Cloudflare Pages
+# Stack: Astro
 
 Bootstrap:
 
@@ -13,5 +13,4 @@ npm create astro@latest . -- --template minimal --typescript strict --no-git
 - `test` — vitest.
 - `build` — `npm run build`, output in `dist/` (the deploy fragment's `DIST`
   default).
-- `deploy` — handled by the deploy fragment via wrangler; the Pages project is
-  named `{env}-web-pages-{project}`.
+- `deploy` — handled by the deploy fragment; see the Deploy section.

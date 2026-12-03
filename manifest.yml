@@ -19,6 +19,12 @@ architectures:
       CUSTOM_DOMAIN: {optional: true}
   aws-ecs:
     provider: aws
+  aws-s3-cloudfront:
+    provider: aws
+    modules: [cloudfront_s3_origin]
+    inputs:
+      CUSTOM_DOMAIN: {optional: true}
+      ZONE_NAME: {optional: true}
   aws-lambda:
     provider: aws
     modules: [lambda_function, iam_role]
@@ -35,7 +41,7 @@ stacks:
   nextjs:
     architectures: [cloudflare-worker]
   astro:
-    architectures: [cloudflare-pages]
+    architectures: [cloudflare-pages, aws-s3-cloudfront]
   node-puppeteer:
     architectures: [aws-ecs]
   go-service:

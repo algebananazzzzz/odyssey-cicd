@@ -279,3 +279,17 @@ func TestAwsLambdaApiRender(t *testing.T) {
 		}
 	}
 }
+
+func TestS3CloudfrontRender(t *testing.T) {
+	p := testBuild(t, Answers{Provider: "aws", Architecture: "aws-s3-cloudfront", Stack: "astro", Environments: "single", Project: "acme-web",
+		Vars: map[string]map[string]string{"prd": {"CUSTOM_DOMAIN": "", "ZONE_NAME": ""}}})
+	for _, path := range []string{"infra/site.tf", "infra/rewrite.tf", "infra/certificate.tf", "infra/modules/cloudfront_s3_origin/cloudfront.tf", "scripts/deploy-s3.sh"} {
+		file(t, p, path)
+	}
+	if !strings.Contains(file(t, p, "Makefile").Body, "DIST ?= dist") {
+		t.Fatal("Makefile has no DIST default")
+	}
+	if strings.Contains(file(t, p, "AGENTS.md").Body, "Cloudflare Pages") {
+		t.Fatal("AGENTS.md for an S3 site mentions Cloudflare Pages")
+	}
+}
