@@ -56,7 +56,12 @@ jobs:
 
   deploy:
     name: 🚀 Deploy to preprod
-    runs-on: ubuntu-latest
+    strategy:
+      max-parallel: 1
+      fail-fast: true
+      matrix:
+        runner: ${{ fromJSON('{{RUNNERS}}') }}
+    runs-on: ${{ matrix.runner }}
     needs: [tag]
     if: |
       always() &&
@@ -64,7 +69,7 @@ jobs:
        (github.event_name == 'pull_request' && needs.tag.result == 'success'))
 
     permissions:
-      contents: read
+      contents: "{{DEPLOY_CONTENTS}}"
       id-token: write
 
     environment:

@@ -19,10 +19,15 @@ defaults:
 jobs:
   deploy:
     name: 🚀 Deploy to prd
-    runs-on: ubuntu-latest
+    strategy:
+      max-parallel: 1
+      fail-fast: true
+      matrix:
+        runner: ${{ fromJSON('{{RUNNERS}}') }}
+    runs-on: ${{ matrix.runner }}
 
     permissions:
-      contents: read
+      contents: "{{DEPLOY_CONTENTS}}"
       id-token: write
 
     environment:

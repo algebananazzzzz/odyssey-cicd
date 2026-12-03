@@ -3,6 +3,7 @@ package render
 import (
 	"io/fs"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -171,4 +172,66 @@ func buildFrom(t *testing.T, fsys fs.FS, m *types.Manifest, a Answers) *Plan {
 
 func awsAnswers() Answers {
 	return Answers{Provider: "aws", Architecture: "aws-ecs", Stack: "go-service", Environments: "dual", Project: "acme-web", Dir: "./acme-web"}
+}
+
+// job returns one top-level job's block from a rendered workflow.
+func job(t *testing.T, workflow, name string) string {
+	t.Helper()
+	start := strings.Index(workflow, "\n  "+name+":\n")
+	if start == -1 {
+		t.Fatalf("no job %q in:\n%s", name, workflow)
+	}
+	rest := workflow[start+1:]
+	if end := regexp.MustCompile(`\n  [a-z][a-z-]*:\n`).FindStringIndex(rest[1:]); end != nil {
+		return rest[:end[0]+1]
+	}
+	return rest
+}
+
+func TestDefaultRunners(t *testing.T) {
+	p := testBuild(t, answers())
+	for _, path := range []string{".github/workflows/3-deploy-preprod.yml", ".github/workflows/4-deploy-prd.yml"} {
+		deploy := job(t, file(t, p, path).Body, "deploy")
+		for _, want := range []string{`runner: ${{ fromJSON('["ubuntu-latest"]') }}`, "runs-on: ${{ matrix.runner }}", "max-parallel: 1", `contents: "read"`} {
+			if !strings.Contains(deploy, want) {
+				t.Fatalf("%s deploy job missing %q:\n%s", path, want, deploy)
+			}
+		}
+	}
+	if prd := file(t, p, ".github/workflows/4-deploy-prd.yml").Body; !strings.Contains(prd, "make deploy ENV=prd") {
+		t.Fatalf("default deploy step lost:\n%s", prd)
+	}
+}
+
+func TestRunnersAndReleaseFromArchitecture(t *testing.T) {
+	fsys := overlay(t, map[string]string{
+		"fragments/makefile/deploy/cloudflare-worker/workflows/deploy.yml": "      - name: custom\n        run: make deploy ENV={{ENV}} CUSTOM=1\n",
+	})
+	m, err := validate.Manifest(fsys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	spec := m.Architectures["cloudflare-worker"]
+	spec.Runners = []string{"ubuntu-latest", "macos-latest"}
+	spec.Release = true
+	m.Architectures["cloudflare-worker"] = spec
+	p := buildFrom(t, fsys, m, answers())
+	prd := file(t, p, ".github/workflows/4-deploy-prd.yml").Body
+	deploy := job(t, prd, "deploy")
+	for _, want := range []string{`["ubuntu-latest", "macos-latest"]`, `contents: "write"`, "make deploy ENV=prd CUSTOM=1"} {
+		if !strings.Contains(deploy, want) {
+			t.Fatalf("prd deploy job missing %q:\n%s", want, deploy)
+		}
+	}
+	if strings.Contains(prd, "name: 🚀 Deploy\n") {
+		t.Fatalf("default deploy step survived the hook:\n%s", prd)
+	}
+	if pre := file(t, p, ".github/workflows/3-deploy-preprod.yml").Body; !strings.Contains(pre, "ENV=preprod CUSTOM=1") {
+		t.Fatalf("preprod hook body not env-substituted:\n%s", pre)
+	}
+	for _, path := range paths(p) {
+		if strings.HasSuffix(path, "/workflows/deploy.yml") && !strings.HasPrefix(path, ".github/") {
+			t.Fatalf("hook file copied into project: %s", path)
+		}
+	}
 }

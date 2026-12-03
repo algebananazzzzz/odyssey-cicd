@@ -93,6 +93,7 @@ type renderer struct {
 	frag  fs.FS
 	envs  []string
 	a     Answers
+	arch  types.Spec
 	files []File
 }
 
@@ -105,7 +106,7 @@ func Build(tfs fs.FS, m *types.Manifest, a Answers) (*Plan, error) {
 	if err != nil {
 		return nil, err
 	}
-	r := &renderer{frag: frag, envs: envs, a: a}
+	r := &renderer{frag: frag, envs: envs, a: a, arch: m.Architectures[types.Architecture(a.Architecture)]}
 	if err := r.copyDir("workflows/scripts", ".github/scripts", "workflows"); err != nil {
 		return nil, err
 	}
@@ -136,7 +137,7 @@ func metadata(m *types.Manifest, a Answers) (types.Github, *types.Bootstrap) {
 }
 
 func (r *renderer) subst(text, env string) string {
-	text = strings.ReplaceAll(text, "{{ENV_LIST}}", `["`+strings.Join(r.envs, `", "`)+`"]`)
+	text = strings.ReplaceAll(text, "{{ENV_LIST}}", quotedList(r.envs))
 	if env != "" {
 		text = strings.ReplaceAll(text, "{{ENV}}", env)
 	}
@@ -145,7 +146,18 @@ func (r *renderer) subst(text, env string) string {
 		lookup = r.envs[0]
 	}
 	vars := r.a.Vars[lookup]
-	engine := map[string]string{"PROJECT": r.a.Project, "PREPROD_ENV": "preprod", "PRD_ENV": "prd"}
+	runners := r.arch.Runners
+	if len(runners) == 0 {
+		runners = []string{"ubuntu-latest"}
+	}
+	contents := "read"
+	if r.arch.Release {
+		contents = "write"
+	}
+	engine := map[string]string{
+		"PROJECT": r.a.Project, "PREPROD_ENV": "preprod", "PRD_ENV": "prd",
+		"RUNNERS": quotedList(runners), "DEPLOY_CONTENTS": contents,
+	}
 	return tokenRe.ReplaceAllStringFunc(text, func(tok string) string {
 		sub := tokenRe.FindStringSubmatch(tok)
 		if sub[1] == "$" {
@@ -159,6 +171,10 @@ func (r *renderer) subst(text, env string) string {
 		}
 		return tok
 	})
+}
+
+func quotedList(items []string) string {
+	return `["` + strings.Join(items, `", "`) + `"]`
 }
 
 func (r *renderer) emit(path, body, unit, env string, perEnv bool) {
@@ -214,6 +230,14 @@ func fillMarker(text, name, body string, keep bool) string {
 }
 
 func (r *renderer) workflows() error {
+	deployStep := ""
+	hook := "makefile/deploy/" + r.a.Architecture + "/workflows/deploy.yml"
+	if _, err := fs.Stat(r.frag, hook); err == nil {
+		var rerr error
+		if deployStep, rerr = r.read(hook); rerr != nil {
+			return rerr
+		}
+	}
 	ciInfra, deployInfra := "", ""
 	if r.a.Provider != "" {
 		var err error
@@ -241,7 +265,7 @@ func (r *renderer) workflows() error {
 				return err
 			}
 			text = fillMarker(text, "infra", infraBody, false)
-			text = fillMarker(text, "deploy", "", true)
+			text = fillMarker(text, "deploy", deployStep, deployStep == "")
 			env := ""
 			if strings.HasPrefix(dir, "workflows/deploy/") {
 				env = deployEnv(e.Name())
