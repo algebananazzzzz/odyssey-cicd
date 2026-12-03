@@ -65,6 +65,11 @@ func references(root string, m *types.Manifest) error {
 		if err := utils.DirExists(root, "makefile/deploy/"+string(architecture)); err != nil {
 			return err
 		}
+		for _, name := range spec.Modules {
+			if err := utils.DirExists(root, "infra/modules/"+name); err != nil {
+				return fmt.Errorf("architecture %q: module %q: %w", architecture, name, err)
+			}
+		}
 	}
 	for stack, spec := range m.Stacks {
 		for _, architecture := range spec.Architectures {

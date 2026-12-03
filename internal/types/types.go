@@ -23,6 +23,7 @@ type Bootstrap struct {
 type Spec struct {
 	Provider      Provider         `yaml:"provider,omitempty"`
 	Architectures []Architecture   `yaml:"architectures,omitempty"`
+	Modules       []string         `yaml:"modules,omitempty"`
 	Inputs        map[string]Input `yaml:"inputs,omitempty"`
 	Github        Github           `yaml:"github,omitempty"`
 	Bootstrap     *Bootstrap       `yaml:"bootstrap,omitempty"`

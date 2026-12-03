@@ -19,7 +19,7 @@ func (r *renderer) compose(m *types.Manifest) error {
 		return err
 	}
 	if r.a.Provider != "" {
-		if err := r.infra(); err != nil {
+		if err := r.infra(m.Architectures[types.Architecture(r.a.Architecture)].Modules); err != nil {
 			return err
 		}
 	}
@@ -65,7 +65,7 @@ func (r *renderer) deployExtras() error {
 	return nil
 }
 
-func (r *renderer) infra() error {
+func (r *renderer) infra(modules []string) error {
 	gi, err := r.read("infra/.gitignore")
 	if err != nil {
 		return err
@@ -87,6 +87,12 @@ func (r *renderer) infra() error {
 	})
 	if err != nil {
 		return err
+	}
+
+	for _, name := range modules {
+		if err := r.copyDir("infra/modules/"+name, "infra/modules/"+name, "infra"); err != nil {
+			return err
+		}
 	}
 
 	adir := "infra/architecture/" + r.a.Architecture

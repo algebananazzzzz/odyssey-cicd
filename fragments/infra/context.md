@@ -1,8 +1,8 @@
 # Infrastructure
 
-One flat Terraform module in `infra/`, parameterized by `var.env`, applied once
-per environment against its own state key. No workspaces, no `modules/`, no
-per-environment directories.
+One Terraform root module in `infra/`, parameterized by `var.env`, applied once
+per environment against its own state key. No workspaces, no per-environment
+directories.
 
 The module is assembled from two layers:
 
@@ -32,6 +32,12 @@ The append is plain concatenation, the same mechanism as the Makefile: the
 provider declares `env`, `project_code` and its cloud's identifiers, and the
 architecture's `variables.tf` adds its own below them. Nothing is ever edited
 into a base file.
+
+Some architectures call reusable modules. Those live only in `infra/modules/`,
+arrive from odyssey when the project is generated, and belong to the project
+from then on: edit them in place, nothing syncs them from upstream. The root
+module calls them with `source = "./modules/<name>"`. Everything the project
+adds itself stays flat in the root module.
 
 There is no `main.tf`, `locals.tf` or `outputs.tf` until something needs them.
 Resources go in files named by subject — `dns.tf`, `storage.tf` — not in one

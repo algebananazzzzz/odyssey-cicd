@@ -3,6 +3,8 @@ package render
 import (
 	"strings"
 	"testing"
+
+	"github.com/algebananazzzzz/odyssey/internal/validate"
 )
 
 func TestMakefileOrder(t *testing.T) {
@@ -117,5 +119,29 @@ func TestPagesCustomDomain(t *testing.T) {
 	mk := file(t, p, "Makefile")
 	if !strings.Contains(mk.Body, "--project-name=$(ENV)-web-pages-acme-web --branch=main") {
 		t.Fatalf("pages deploy does not target the terraform project as production:\n%s", mk.Body)
+	}
+}
+
+func TestModulesCopied(t *testing.T) {
+	fsys := overlay(t, map[string]string{
+		"fragments/infra/modules/demo/main.tf":   `resource "null_resource" "x" {}` + "\n",
+		"fragments/infra/modules/unused/main.tf": `resource "null_resource" "y" {}` + "\n",
+	})
+	m, err := validate.Manifest(fsys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	spec := m.Architectures["aws-ecs"]
+	spec.Modules = []string{"demo"}
+	m.Architectures["aws-ecs"] = spec
+	p := buildFrom(t, fsys, m, awsAnswers())
+	f := file(t, p, "infra/modules/demo/main.tf")
+	if f.Unit != "infra" || !strings.Contains(f.Body, "null_resource") {
+		t.Fatalf("demo module copied wrong: unit=%q body=%q", f.Unit, f.Body)
+	}
+	for _, path := range paths(p) {
+		if strings.HasPrefix(path, "infra/modules/unused/") {
+			t.Fatalf("unlisted module copied: %s", path)
+		}
 	}
 }
